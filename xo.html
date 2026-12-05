@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>لعبة اكس أو | Ahmed Safadi</title>
+  <style>
+    :root{--bg:#0b0f19;--card:#151b29;--ink:#f3f6ff;--mute:#aeb7c8;--x:#ff7a8a;--o:#7cc4ff;--line:#252d40;--win:#3a2f6b;--accent:#7c5cff}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:18px;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif}
+    *{box-sizing:border-box}
+*{box-sizing:border-box}
+
+
+
+.app{width:min(92vw,380px);text-align:center;padding:16px}
+h1{font-size:26px;margin:0 0 14px}
+.modes{display:flex;gap:8px;margin-bottom:14px}
+.modes button{flex:1;padding:10px 4px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;font-size:14px;cursor:pointer}
+.modes button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.score{display:flex;justify-content:space-between;gap:8px;margin-bottom:12px}
+.score div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:13px;color:var(--mute)}
+.score b{display:block;font-size:22px;color:var(--ink)}
+#status{min-height:28px;font-size:18px;font-weight:600;margin-bottom:10px}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;direction:ltr}
+.cell{aspect-ratio:1;background:var(--card);border:1px solid var(--line);border-radius:14px;font-size:clamp(40px,14vw,64px);font-weight:700;cursor:pointer;color:var(--ink);transition:background .15s}
+.cell:hover:not(:disabled){background:var(--bg)}
+.cell.x{color:var(--x)}.cell.o{color:var(--o)}
+.cell.win{background:var(--win)}
+.remote{display:none;margin-bottom:12px;text-align:right}.remote.show{display:block}.remote .row{display:flex;gap:8px}.remote input{flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;direction:ltr;text-align:center}.remote button{padding:10px 14px;border:0;border-radius:10px;background:var(--o);color:#fff;font:inherit;cursor:pointer}#rinfo{margin-top:8px;font-size:13px;color:var(--mute);min-height:20px}
+.reset{margin-top:16px;padding:12px 28px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-size:16px;cursor:pointer}
+
+    .back{display:inline-block;margin:24px 0 0;color:var(--mute)}
+    button:focus-visible,a:focus-visible{outline:3px solid #b9a7ff;outline-offset:3px}
+    @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  </style>
+</head>
+<body>
+<main class="app">
+  <h1>لعبة اكس أو ❌⭕</h1>
+  <div class="modes">
+    <button id="m2" class="on">لاعبين اثنين</button>
+    <button id="m1">ضد الكمبيوتر</button>
+    <button id="m3">عن بعد 🌐</button>
+  </div>
+  <div class="remote" id="remote">
+    <div class="row"><input id="code" maxlength="12" placeholder="كود الغرفة مثل: ali7" aria-label="كود الغرفة"><button id="join" type="button">ادخل</button></div>
+    <div id="rinfo">اكتب نفس الكود أنت وصاحبك.</div>
+  </div>
+  <div class="score">
+    <div>X<b id="sx">0</b></div>
+    <div>تعادل<b id="sd">0</b></div>
+    <div>O<b id="so">0</b></div>
+  </div>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div class="board" id="board"></div>
+  <button class="reset" id="reset">لعبة جديدة</button>
+  <br>
+  <a class="back" href="index.html">العودة إلى موقعي</a>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// ====== إعدادات Firebase: الصق هون الإعدادات من موقع Firebase (مكان واحد بس) ======
+var FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDA9kTH_132msBFzyhMhU9FADTfHAnmA3A",
+  authDomain: "xo-game-59500.firebaseapp.com",
+  databaseURL: "https://xo-game-59500-default-rtdb.firebaseio.com",
+  projectId: "xo-game-59500",
+  appId: "1:868354947782:web:51636b7c42fd7d6f90f5c7"
+};
+// ====================================================================================
+
+// الحالة كلها بمكان واحد: اللوحة، دور مين، هل خلصت اللعبة، والنقاط
+var st = { board: [], current: 'X', over: false, line: null, scores: { X: 0, O: 0, D: 0 } };
+var mode = '2p';            // '2p' لاعبين | 'cpu' كمبيوتر | 'net' عن بعد
+var WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+var boardEl = document.getElementById('board'), statusEl = document.getElementById('status'), cells = [];
+
+for (var i = 0; i < 9; i++) {
+  var b = document.createElement('button');
+  b.className = 'cell'; b.dataset.i = i; b.setAttribute('aria-label', 'خانة ' + (i + 1));
+  b.addEventListener('click', onCellClick);
+  boardEl.appendChild(b); cells.push(b);
+}
+
+function getWinLine(b) {
+  for (var k = 0; k < WINS.length; k++) {
+    var w = WINS[k];
+    if (b[w[0]] && b[w[0]] === b[w[1]] && b[w[0]] === b[w[2]]) return w;
+  }
+  return null;
+}
+
+function canIPlay() {
+  if (mode === 'net') return netReady() && st.current === myRole;
+  if (mode === 'cpu') return st.current === 'X';
+  return true;
+}
+
+// نرسم الشاشة حسب الحالة
+function render() {
+  cells.forEach(function (c, n) {
+    var v = st.board[n];
+    c.textContent = v;
+    c.className = 'cell' + (v ? ' ' + v.toLowerCase() : '') + (st.line && st.line.indexOf(n) > -1 ? ' win' : '');
+    c.disabled = !!v || st.over || !canIPlay();
+  });
+  document.getElementById('sx').textContent = st.scores.X;
+  document.getElementById('so').textContent = st.scores.O;
+  document.getElementById('sd').textContent = st.scores.D;
+  var t;
+  if (mode === 'net' && !roomRef) t = 'اكتب الكود واضغط ادخل';
+  else if (mode === 'net' && !netReady()) t = myRole ? 'بانتظار صاحبك...' : 'أنت متفرّج';
+  else if (st.line) t = 'فاز اللاعب ' + st.board[st.line[0]] + ' 🎉';
+  else if (st.over) t = 'تعادل 🤝';
+  else if (mode === 'net') t = st.current === myRole ? 'دورك (' + myRole + ')' : 'دور صاحبك (' + st.current + ')';
+  else t = 'دور اللاعب ' + st.current;
+  statusEl.textContent = t;
+}
+
+function newGame(keepScores) {
+  st.board = ['', '', '', '', '', '', '', '', ''];
+  st.current = 'X'; st.over = false; st.line = null;
+  if (!keepScores) st.scores = { X: 0, O: 0, D: 0 };
+  render(); sendState();
+}
+
+function play(i) {
+  st.board[i] = st.current;
+  st.line = getWinLine(st.board);
+  if (st.line) { st.over = true; st.scores[st.current]++; }
+  else if (st.board.every(function (v) { return v; })) { st.over = true; st.scores.D++; }
+  else st.current = st.current === 'X' ? 'O' : 'X';
+  render(); sendState();
+}
+
+function onCellClick(e) {
+  var i = +e.currentTarget.dataset.i;
+  if (st.over || st.board[i] || !canIPlay()) return;
+  play(i);
+  if (mode === 'cpu' && !st.over) setTimeout(computerMove, 450);
+}
+
+// الكمبيوتر: يفوز إذا قدر، يمنع خسارته، بعدين الوسط، الزوايا، أي خانة
+function findMove(p) {
+  for (var k = 0; k < WINS.length; k++) {
+    var l = WINS[k];
+    var mine = l.filter(function (n) { return st.board[n] === p; });
+    var empty = l.filter(function (n) { return !st.board[n]; });
+    if (mine.length === 2 && empty.length === 1) return empty[0];
+  }
+  return -1;
+}
+function computerMove() {
+  if (st.over || mode !== 'cpu') return;
+  var m = findMove('O'); if (m < 0) m = findMove('X');
+  if (m < 0 && !st.board[4]) m = 4;
+  if (m < 0) { var c = [0,2,6,8].filter(function (n) { return !st.board[n]; }); if (c.length) m = c[Math.floor(Math.random() * c.length)]; }
+  if (m < 0) { var f = []; st.board.forEach(function (v, n) { if (!v) f.push(n); }); m = f[Math.floor(Math.random() * f.length)]; }
+  play(m);
+}
+
+/* ===== اللعب عن بعد (Firebase) ===== */
+var myId = Math.random().toString(36).slice(2, 10);
+var db = null, roomRef = null, myRole = null, seats = { X: false, O: false };
+
+function netReady() { return !!(myRole && seats.X && seats.O); }
+function setInfo(t) { document.getElementById('rinfo').textContent = t; }
+function configured() { return FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.databaseURL.indexOf('PASTE') < 0; }
+
+// Firebase ما بيحب المصفوفات الفاضية، فنحوّل الحالة لنص بسيط
+function toDB(s) {
+  return {
+    board: s.board.map(function (v) { return v || '-'; }).join(''),
+    current: s.current, over: s.over,
+    line: s.line ? s.line.join(',') : '',
+    x: s.scores.X, o: s.scores.O, d: s.scores.D
+  };
+}
+function fromDB(d) {
+  return {
+    board: d.board.split('').map(function (v) { return v === '-' ? '' : v; }),
+    current: d.current, over: !!d.over,
+    line: d.line ? d.line.split(',').map(Number) : null,
+    scores: { X: d.x || 0, O: d.o || 0, D: d.d || 0 }
+  };
+}
+
+function sendState() {
+  if (mode !== 'net' || !roomRef || !myRole) return;
+  roomRef.child('state').set(toDB(st));
+}
+
+// نحجز مقعد X أو O، والأول اللي يحجزه بياخده
+function takeSeat(r) {
+  var ref = roomRef.child('players/' + r);
+  return ref.transaction(function (cur) { return cur ? undefined : myId; }).then(function (res) {
+    if (res.committed) { ref.onDisconnect().remove(); return true; }
+    return false;
+  });
+}
+
+function leaveRoom() {
+  if (roomRef) {
+    roomRef.child('players').off(); roomRef.child('state').off();
+    if (myRole) { roomRef.child('players/' + myRole).onDisconnect().cancel(); roomRef.child('players/' + myRole).remove(); }
+  }
+  roomRef = null; myRole = null; seats = { X: false, O: false };
+}
+
+async function joinRoom() {
+  var code = document.getElementById('code').value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!code) { setInfo('اكتب كود للغرفة (حروف إنجليزي وأرقام).'); return; }
+  if (!configured()) { setInfo('لازم تلصق إعدادات Firebase داخل الملف أول.'); return; }
+  if (typeof firebase === 'undefined') { setInfo('ما قدرت أحمّل Firebase. تأكد من النت.'); return; }
+  try {
+    if (!db) { firebase.initializeApp(FIREBASE_CONFIG); db = firebase.database(); }
+    leaveRoom();
+    roomRef = db.ref('xo/' + code);
+    st.scores = { X: 0, O: 0, D: 0 };
+    myRole = (await takeSeat('X')) ? 'X' : ((await takeSeat('O')) ? 'O' : null);
+    roomRef.child('players').on('value', function (snap) {
+      var p = snap.val() || {};
+      seats = { X: !!p.X, O: !!p.O };
+      if (!myRole) setInfo('الغرفة ممتلئة، أنت متفرّج.');
+      else if (netReady()) setInfo('متصل ✅ أنت اللاعب ' + myRole);
+      else setInfo('دخلت الغرفة ' + code + '. بانتظار صاحبك... أعطيه نفس الكود.');
+      render();
+    });
+    roomRef.child('state').on('value', function (snap) {
+      var d = snap.val();
+      if (d) { st = fromDB(d); render(); }
+      else if (myRole === 'X') newGame(false);   // غرفة جديدة
+    });
+  } catch (err) { setInfo('صار خطأ بالاتصال. تأكد من إعدادات Firebase.'); }
+}
+
+function setMode(m) {
+  mode = m;
+  ['2p', 'cpu', 'net'].forEach(function (k) {
+    document.getElementById({ '2p': 'm2', cpu: 'm1', net: 'm3' }[k]).classList.toggle('on', k === m);
+  });
+  document.getElementById('remote').classList.toggle('show', m === 'net');
+  if (m !== 'net') leaveRoom();
+  st.board = ['', '', '', '', '', '', '', '', '']; st.current = 'X'; st.over = false; st.line = null; st.scores = { X: 0, O: 0, D: 0 };
+  render();
+}
+
+document.getElementById('m2').addEventListener('click', function () { setMode('2p'); });
+document.getElementById('m1').addEventListener('click', function () { setMode('cpu'); });
+document.getElementById('m3').addEventListener('click', function () { setMode('net'); });
+document.getElementById('join').addEventListener('click', joinRoom);
+document.getElementById('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') joinRoom(); });
+document.getElementById('reset').addEventListener('click', function () {
+  if (mode === 'net' && !netReady()) return;
+  newGame(true);
+});
+
+setMode('2p');
+</script>
+</body>
+</html>

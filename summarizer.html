@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ملخّص المحاضرات | Ahmed Safadi</title>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      padding: 18px;
+      background: #0b0f19;
+      color: #f3f6ff;
+      font-family: Tahoma, Arial, sans-serif;
+      line-height: 1.8;
+    }
+
+    main { width: min(100%, 700px); margin: 0 auto; }
+
+    h1 { text-align: center; font-size: clamp(24px, 6vw, 34px); margin-top: 10px; }
+
+    .description { text-align: center; color: #aeb7c8; margin: 6px 0 18px; }
+
+    .tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 16px; }
+
+    .tab {
+      padding: 9px 20px;
+      border: 1px solid #7c5cff77;
+      border-radius: 30px;
+      background: transparent;
+      color: #c2b4ff;
+      font: bold 14px Tahoma, sans-serif;
+      cursor: pointer;
+    }
+
+    .tab.on { background: #7c5cff; color: white; border-color: #7c5cff; }
+
+    .panel {
+      background: #151b29;
+      border: 1px solid #252d40;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    label { display: block; font-weight: bold; font-size: 14px; margin-bottom: 6px; }
+
+    input, textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      background: #0f1524;
+      color: #f3f6ff;
+      border: 1px solid #39415a;
+      border-radius: 10px;
+      font: 14px Tahoma, Arial, sans-serif;
+    }
+
+    input[type="file"] { padding: 8px; }
+
+    textarea { min-height: 190px; resize: vertical; }
+
+    input:focus-visible, textarea:focus-visible, select:focus-visible,
+    button:focus-visible, a:focus-visible {
+      outline: 3px solid #b9a7ff;
+      outline-offset: 2px;
+    }
+
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 150px; }
+    .mt { margin-top: 12px; }
+
+    .button {
+      padding: 11px 20px;
+      border: 0;
+      border-radius: 11px;
+      background: #7c5cff;
+      color: white;
+      font: bold 14px Tahoma, sans-serif;
+      cursor: pointer;
+    }
+
+    .button.secondary { background: #202a40; border: 1px solid #394263; }
+    .button.danger { background: #311e29; border: 1px solid #b9566b; color: #ffb0bd; }
+
+    .muted { color: #8f9aad; font-size: 12px; }
+
+    .error {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #311e29;
+      border: 1px solid #b9566b;
+      border-radius: 10px;
+      color: #ffb0bd;
+      font-size: 14px;
+    }
+
+    .note {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #7c5cff22;
+      border: 1px solid #7c5cff55;
+      border-radius: 10px;
+      color: #c2b4ff;
+      font-size: 13px;
+    }
+
+    .result h2 { font-size: 20px; margin-bottom: 4px; }
+    .result h3 { font-size: 15px; color: #c2b4ff; margin: 14px 0 6px; }
+    .result p { color: #d0d7e5; font-size: 14px; }
+    .result ul { padding-inline-start: 20px; color: #d0d7e5; font-size: 14px; }
+    .result li { margin-bottom: 5px; }
+
+    .tag {
+      display: inline-block;
+      padding: 1px 12px;
+      background: #7c5cff22;
+      border: 1px solid #7c5cff77;
+      border-radius: 30px;
+      color: #c2b4ff;
+      font-size: 12px;
+    }
+
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+
+    .empty { text-align: center; color: #8f9aad; padding: 24px 0; }
+
+    .back { display: inline-block; margin: 20px 0; color: #aeb7c8; }
+
+    [hidden] { display: none !important; }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>📚 ملخّص المحاضرات</h1>
+    <p class="description">ارفع ملف المحاضرة أو الصق نصها، واحصل على ملخص ونقاط رئيسية.</p>
+
+    <div class="tabs">
+      <button class="tab on" id="tab-new" type="button">تلخيص جديد</button>
+      <button class="tab" id="tab-lib" type="button">مكتبتي <span id="count"></span></button>
+    </div>
+
+    <section id="view-new">
+      <div class="panel">
+        <div class="row">
+          <div>
+            <label for="title">عنوان المحاضرة</label>
+            <input id="title" placeholder="مثال: مقدمة في CSS">
+          </div>
+          <div>
+            <label for="subject">المادة</label>
+            <input id="subject" placeholder="مثال: تصميم الويب">
+          </div>
+        </div>
+
+        <div class="mt">
+          <label for="file">ارفع ملفاً أو أكثر (PDF أو Word أو PowerPoint أو نص)</label>
+          <input id="file" type="file" multiple
+                 accept=".pdf,.docx,.pptx,.txt,.md,.csv,.html,.htm,.srt,.vtt">
+          <div class="muted" id="file-status"></div>
+        </div>
+
+        <div class="mt">
+          <label for="text">أو الصق نص المحاضرة</label>
+          <textarea id="text" placeholder="الصق هنا نص المحاضرة…"></textarea>
+          <div class="muted"><span id="chars">0</span> حرف</div>
+        </div>
+
+        <div class="row mt">
+          <div>
+            <label for="length">طول الملخص</label>
+            <select id="length">
+              <option value="3">قصير</option>
+              <option value="6" selected>متوسط</option>
+              <option value="10">مفصّل</option>
+            </select>
+          </div>
+          <div style="align-self:end">
+            <button class="button" id="go" type="button" style="width:100%">لخّص</button>
+          </div>
+        </div>
+
+        <div class="error" id="error" role="alert" hidden></div>
+
+        <p class="note">
+          التلخيص هنا تلقائي بسيط: بيختار أهم الجمل من نصك نفسه، ما بيعيد صياغتها
+          وما بيضيف معلومات. للنتيجة الأدق راجع الملخص بنفسك.
+        </p>
+      </div>
+
+      <div id="result"></div>
+    </section>
+
+    <section id="view-lib" hidden>
+      <div class="panel row">
+        <input id="search" placeholder="🔍 ابحث في ملخصاتك" aria-label="بحث">
+      </div>
+      <div id="list"></div>
+    </section>
+
+    <a class="back" href="index.html">العودة إلى موقعي</a>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const KEY = "ahmed-summaries-v1";
+
+    let items = [];
+    try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { items = []; }
+
+    function saveItems() {
+      try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {}
+    }
+
+    function make(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text != null) node.textContent = text;
+      return node;
+    }
+
+    function showError(message) {
+      $("error").textContent = message;
+      $("error").hidden = !message;
+    }
+
+    /* ---------- التلخيص الاستخراجي (بدون ذكاء اصطناعي) ---------- */
+
+    const STOP = new Set((
+      "في من على الى إلى عن مع هذا هذه ذلك تلك هو هي هم كان كانت يكون التي الذي الذين ان أن إن " +
+      "او أو ثم قد لا ما لم لن كل بعد قبل عند حيث كما أي اي بين خلال هناك لكن بل " +
+      "the a an of to in and or is are was were be for on with as by at from that this it its which"
+    ).split(/\s+/));
+
+    function normalizeWord(word) {
+      return word.replace(/^ال(?=.{3,})/, "");
+    }
+
+    function splitSentences(text) {
+      return text
+        .replace(/\r/g, "")
+        .split(/(?<=[.!?؟۔])\s+|\n+/)
+        .map(s => s.replace(/\s+/g, " ").trim())
+        .filter(s => s.length >= 25);
+    }
+
+    function summarize(text, count) {
+      const sentences = splitSentences(text);
+      if (sentences.length === 0) return null;
+
+      const freq = new Map();
+      const tokenized = sentences.map(sentence => {
+        const words = (sentence.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [])
+          .map(normalizeWord)
+          .filter(w => w.length >= 3 && !STOP.has(w));
+        words.forEach(w => freq.set(w, (freq.get(w) || 0) + 1));
+        return words;
+      });
+
+      const scored = sentences.map((sentence, index) => {
+        const words = tokenized[index];
+        let score = words.reduce((sum, w) => sum + freq.get(w), 0);
+        score = words.length ? score / Math.pow(words.length, 0.6) : 0;
+        if (index < 3) score *= 1.15;
+        return { sentence, index, score };
+      });
+
+      const wanted = Math.max(1, Math.min(count, Math.ceil(sentences.length / 2)));
+      const top = [...scored].sort((a, b) => b.score - a.score).slice(0, wanted);
+      const inOrder = [...top].sort((a, b) => a.index - b.index);
+
+      const points = [...top]
+        .sort((a, b) => b.score - a.score)
+        .slice(0, Math.min(5, top.length))
+        .sort((a, b) => a.index - b.index)
+        .map(item => item.sentence.length > 160
+          ? item.sentence.slice(0, 157).trimEnd() + "…"
+          : item.sentence);
+
+      return {
+        summary: inOrder.map(item => item.sentence).join(" "),
+        points
+      };
+    }
+
+    /* ---------- قراءة الملفات ---------- */
+
+    async function readFile(file) {
+      const name = file.name.toLowerCase();
+
+      if (/\.(txt|md|csv|srt|vtt)$/.test(name)) return file.text();
+
+      if (/\.html?$/.test(name)) {
+        const doc = new DOMParser().parseFromString(await file.text(), "text/html");
+        return doc.body ? doc.body.textContent : "";
+      }
+
+      if (name.endsWith(".docx")) {
+        if (!window.mammoth) throw new Error("lib");
+        const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+        return result.value;
+      }
+
+      if (name.endsWith(".pdf")) {
+        if (!window.pdfjsLib) throw new Error("lib");
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+        let out = "";
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          out += content.items.map(item => item.str).join(" ") + "\n";
+        }
+        return out;
+      }
+
+      if (name.endsWith(".pptx")) {
+        if (!window.JSZip) throw new Error("lib");
+        const zip = await JSZip.loadAsync(await file.arrayBuffer());
+        const slides = Object.keys(zip.files)
+          .filter(k => /^ppt\/slides\/slide\d+\.xml$/.test(k))
+          .sort((a, b) => parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]));
+        let out = "";
+        for (const slide of slides) {
+          const xml = await zip.files[slide].async("string");
+          const texts = [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]
+            .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+            .replace(/&quot;/g, '"').replace(/&apos;/g, "'"));
+          out += texts.join(". ") + ".\n";
+        }
+        return out;
+      }
+
+      throw new Error("type");
+    }
+
+    $("file").addEventListener("change", async () => {
+      const files = [...$("file").files];
+      if (!files.length) return;
+
+      showError("");
+      $("file-status").textContent = "جاري قراءة الملفات…";
+
+      try {
+        let all = "";
+        for (const file of files) {
+          const text = (await readFile(file)).trim();
+          all += (files.length > 1 ? "\n\n" : "") + text;
+        }
+        all = all.trim();
+
+        if (all.length < 80) {
+          $("file-status").textContent = "";
+          showError("ما قدرت أستخرج نصاً كافياً. إذا كان الملف PDF مصوّراً (صور) انسخ النص يدوياً.");
+          return;
+        }
+
+        $("text").value = all;
+        $("chars").textContent = all.length;
+        if (!$("title").value && files.length === 1) {
+          $("title").value = files[0].name.replace(/\.[^.]+$/, "");
+        }
+        $("file-status").textContent = "تمت قراءة: " + files.map(f => f.name).join("، ");
+      } catch (error) {
+        $("file-status").textContent = "";
+        showError(error.message === "type"
+          ? "نوع الملف غير مدعوم. المدعوم: PDF وWord وPowerPoint ونصوص."
+          : "ما قدرت أقرأ الملف. جرّب ملفاً ثانياً أو الصق النص.");
+      }
+    });
+
+    $("text").addEventListener("input", () => {
+      $("chars").textContent = $("text").value.length;
+    });
+
+    /* ---------- عرض الملخص ---------- */
+
+    function textOf(item) {
+      return item.title + "\n\n" + item.summary +
+        "\n\nالنقاط الرئيسية:\n" + item.points.map(p => "• " + p).join("\n");
+    }
+
+    function download(item) {
+      const blob = new Blob(["﻿" + textOf(item)], { type: "text/plain;charset=utf-8" });
+      const link = document.createElement("a");
+      const safeName = (item.title || "ملخص").replace(/[^\p{L}\p{N} ._-]/gu, "");
+      link.href = URL.createObjectURL(blob);
+      link.download = safeName + ".txt";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    function renderItem(item, mode) {
+      const box = make("div", "panel result");
+      box.appendChild(make("h2", null, item.title));
+
+      const meta = make("div", "muted");
+      if (item.subject) {
+        meta.appendChild(make("span", "tag", item.subject));
+        meta.appendChild(document.createTextNode(" "));
+      }
+      meta.appendChild(document.createTextNode(new Date(item.date).toLocaleDateString("ar")));
+      box.appendChild(meta);
+
+      box.appendChild(make("h3", null, "الملخص"));
+      box.appendChild(make("p", null, item.summary));
+
+      if (item.points.length) {
+        box.appendChild(make("h3", null, "النقاط الرئيسية"));
+        const list = make("ul");
+        item.points.forEach(p => list.appendChild(make("li", null, p)));
+        box.appendChild(list);
+      }
+
+      const actions = make("div", "actions");
+
+      const copy = make("button", "button secondary", "نسخ");
+      copy.type = "button";
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(textOf(item));
+          copy.textContent = "تم النسخ ✓";
+        } catch (e) {
+          copy.textContent = "النسخ غير متاح";
+        }
+      });
+      actions.appendChild(copy);
+
+      const dl = make("button", "button secondary", "تنزيل ملف");
+      dl.type = "button";
+      dl.addEventListener("click", () => download(item));
+      actions.appendChild(dl);
+
+      if (mode === "new") {
+        const save = make("button", "button", "حفظ في مكتبتي");
+        save.type = "button";
+        save.addEventListener("click", () => {
+          items.unshift(item);
+          saveItems();
+          renderLibrary();
+          save.disabled = true;
+          save.textContent = "تم الحفظ ✓";
+        });
+        actions.appendChild(save);
+      } else {
+        const del = make("button", "button danger", "حذف");
+        del.type = "button";
+        del.addEventListener("click", () => {
+          items = items.filter(x => x.id !== item.id);
+          saveItems();
+          renderLibrary();
+        });
+        actions.appendChild(del);
+      }
+
+      box.appendChild(actions);
+      return box;
+    }
+
+    function renderLibrary() {
+      $("count").textContent = items.length ? "(" + items.length + ")" : "";
+
+      const query = $("search").value.trim().toLowerCase();
+      const shown = items.filter(item =>
+        !query || (item.title + " " + item.subject + " " + item.summary).toLowerCase().includes(query));
+
+      const list = $("list");
+      list.replaceChildren();
+
+      if (!shown.length) {
+        list.appendChild(make("div", "empty", "ما في ملخصات محفوظة بعد."));
+        return;
+      }
+      shown.forEach(item => list.appendChild(renderItem(item, "lib")));
+    }
+
+    $("go").addEventListener("click", () => {
+      const text = $("text").value.trim();
+      showError("");
+
+      if (text.length < 80) {
+        showError("الصق نصاً أطول (80 حرفاً على الأقل) أو ارفع ملفاً.");
+        return;
+      }
+
+      const result = summarize(text, parseInt($("length").value, 10));
+      if (!result) {
+        showError("ما لقيت جملاً كافية للتلخيص. تأكد أن النص فيه جمل كاملة.");
+        return;
+      }
+
+      const item = {
+        id: "s" + Date.now(),
+        title: $("title").value.trim() || "محاضرة بدون عنوان",
+        subject: $("subject").value.trim(),
+        date: Date.now(),
+        summary: result.summary,
+        points: result.points
+      };
+
+      $("result").replaceChildren(renderItem(item, "new"));
+      $("result").scrollIntoView({ behavior: "smooth" });
+    });
+
+    function showView(name) {
+      $("view-new").hidden = name !== "new";
+      $("view-lib").hidden = name !== "lib";
+      $("tab-new").classList.toggle("on", name === "new");
+      $("tab-lib").classList.toggle("on", name === "lib");
+      if (name === "lib") renderLibrary();
+    }
+
+    $("tab-new").addEventListener("click", () => showView("new"));
+    $("tab-lib").addEventListener("click", () => showView("lib"));
+    $("search").addEventListener("input", renderLibrary);
+
+    renderLibrary();
+  </script>
+</body>
+</html>
